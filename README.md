@@ -12,8 +12,7 @@ Lebah REST is designed for:
 
 This is NOT:
 - A Spring replacement for large enterprises
-- A batteries-included platform
-- A beginner-friendly framework
+
 
 # Examples
 
