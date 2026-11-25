@@ -89,9 +89,6 @@ public class ServiceUtil {
 			}, executor);
 			
 			CompletableFuture<List<?>> combinedFuture = listFuture.thenCombine(countFuture, (list, totalRecords) -> {
-				System.out.println("Using combinedFuture:");
-			    System.out.println("List of records: " + list.size());
-			    System.out.println("Total records: " + totalRecords);
 			    page.setTotal(totalRecords);
 			    page.setCount(list.size());
 			    return list;

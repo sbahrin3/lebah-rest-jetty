@@ -1,11 +1,11 @@
-package demo.controller;
+package demo.rest.controller;
 
 import lebah.rest.api.RestRequest;
 import lebah.rest.servlets.Get;
 import lebah.rest.servlets.Path;
 
 @Path("/mytest")
-public class MyTest extends RestRequest {
+public class MyTestController extends RestRequest {
 	
 	static int counter = 0;
 	

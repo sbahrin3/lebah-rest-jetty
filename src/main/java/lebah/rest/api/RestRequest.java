@@ -56,6 +56,7 @@ public abstract class RestRequest extends JSONData {
 			Object obj = doAction(req, res, action);
 
 			res.setStatus(HttpServletResponse.SC_OK);
+			
 			out.print(new Gson().toJson(obj));
 
 
@@ -65,9 +66,13 @@ public abstract class RestRequest extends JSONData {
 			Throwable cause = ResponseExceptionHandler.getRootCause(e);
 
 			if ( cause instanceof ApiResponseException ) {
+				
 				res.setStatus(((ApiResponseException ) cause).getStatus());
+				
 			} else {
+				
 				res.setStatus(ResponseExceptionHandler.getStatus(cause));
+				
 			}
 
 			response.put("message", cause.getMessage() != null ? cause.getMessage() : "Message Not Defined.");
@@ -119,6 +124,9 @@ public abstract class RestRequest extends JSONData {
 	}
 
 	private void selectMethodToInvoke(String action) throws Exception {
+		
+		System.out.println("select method to invoke");
+		
 		try {
 
 
@@ -208,18 +216,10 @@ public abstract class RestRequest extends JSONData {
 		if ( "".equals(annotationPattern) ) annotationPattern = "/";
 		
 		if ( annotationPattern.equals(command)) {
+			
+			//Invoke the method
+			invoke(method);
 
-			Class<?>[] parameterTypes = method.getParameterTypes();
-			if (parameterTypes.length == 1) {
-				Class<?> paramType = parameterTypes[0];
-				Gson gson = new Gson();
-				Object instance = gson.fromJson(jsonIn.toString(), paramType);
-
-				method.invoke(this, instance);
-			}
-			else {
-				method.invoke(this, null);
-			}
 			return true;
 		}
 		return false;
@@ -227,12 +227,13 @@ public abstract class RestRequest extends JSONData {
 
 
 	public boolean invokeDynamicMethod(String annotationPattern, String command, Method method) throws Exception {
-		
+				
 		if ( annotationPattern == null ) return false;
 				
 		Pattern annpattern = Pattern.compile("\\{(\\w+)\\}");
 		Matcher annmatcher = annpattern.matcher(annotationPattern);
 		List<String> parameterNames = new ArrayList<>();
+		
 		while (annmatcher.find()) {
 			String paramName = annmatcher.group(1); // Extract the name inside { and }
 			parameterNames.add(paramName);
@@ -256,23 +257,33 @@ public abstract class RestRequest extends JSONData {
 			}
 
 			//Invoke the method
-			Class<?>[] parameterTypes = method.getParameterTypes();
-			if (parameterTypes.length == 1) {
-				Class<?> paramType = parameterTypes[0];
-				Gson gson = new Gson();
-				Object instance = gson.fromJson(jsonIn.toString(), paramType);
-
-				method.invoke(this, instance);
-			}
-			else {
-				method.invoke(this, null);
-			}
+			invoke(method);
+			
 
 			return true;
 
 		}
 
 		return false;
+	}
+	
+	private void invoke(Method method) throws Exception {
+		Class<?>[] parameterTypes = method.getParameterTypes();
+		Object retObject = null;
+		if (parameterTypes.length == 1) {
+			Class<?> paramType = parameterTypes[0];
+			Gson gson = new Gson();
+			Object instance = gson.fromJson(jsonIn.toString(), paramType);
+
+			retObject = method.invoke(this, instance);
+		} else {
+			retObject = method.invoke(this);
+		}
+		
+		if ( retObject != null && retObject instanceof Response ) {
+			response = ((Response) retObject).get();
+			
+		}
 	}
 
 
@@ -292,41 +303,7 @@ public abstract class RestRequest extends JSONData {
 	public boolean needAuthorization() {
 		return false;
 	}
-
-	/*
-	 * This method convert an object to a json and then to a response map
-	 */
-	public void sendAsResponse(Object object) {
-		Gson gson = new Gson();
-		//convert object to json
-		String json = gson.toJson(object);
-		//convert json to map 
-		Type mapType = new TypeToken<Map<String, Object>>() {}.getType();
-		response = gson.fromJson(json, mapType);
-	}
 	
-	/*
-	 * This method converts a list of objects to JSON and then to a response list
-	 */
-	public void sendAsResponse(List<?> objects) {
-	    Gson gson = new Gson();
 
-	    String json = gson.toJson(objects);
-
-	    Type listType = new TypeToken<List<Map<String, Object>>>() {}.getType();
-	    response = gson.fromJson(json, listType);
-	}
-	
-	/*
-	 * This method converts an array of objects to JSON and then to a response list
-	 */
-	public void sendAsResponse(Object[] objects) {
-	    Gson gson = new Gson();
-
-	    String json = gson.toJson(objects);
-
-	    Type listType = new TypeToken<List<Map<String, Object>>>() {}.getType();
-	    response = gson.fromJson(json, listType);
-	}
 
 }

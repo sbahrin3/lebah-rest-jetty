@@ -23,13 +23,6 @@ public class User {
 	private @Column(name="full_name", length=50) String fullName;
 	private @Column(name="identification_number", length=50) String identificationNumber;
 
-	private @ManyToMany(fetch = FetchType.EAGER) 
-	@JoinTable(
-			name = "user_roles",
-			joinColumns = {@JoinColumn(name = "user_id")},
-			inverseJoinColumns = {@JoinColumn(name = "role_id")}
-			) List<Role> roles;
-
 	public User() {
 		setId(lebah.util.UIDGenerator.getUID());
 	}
@@ -76,15 +69,6 @@ public class User {
 
 	public void setIdentificationNumber(String identificationNumber) {
 		this.identificationNumber = identificationNumber;
-	}
-
-	public List<Role> getRoles() {
-		if ( roles == null ) roles = new ArrayList<>();
-		return roles;
-	}
-
-	public void setRoles(List<Role> roles) {
-		this.roles = roles;
 	}
 
 	@Override

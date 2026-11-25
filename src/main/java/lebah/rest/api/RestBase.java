@@ -22,7 +22,7 @@ import lebah.rest.servlets.RestServlet;
 public abstract class RestBase implements RestServlet {
 
 	protected PrintWriter out;
-	protected Map<String, Object> jsonOut = new HashMap<>();
+	//protected Map<String, Object> jsonOut = new HashMap<>();
 
 	void init(HttpServletRequest req, HttpServletResponse res)  throws IOException, ServletException {
 

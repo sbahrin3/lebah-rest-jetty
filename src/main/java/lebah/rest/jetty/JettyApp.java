@@ -15,7 +15,7 @@ import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.eclipse.jetty.servlet.ServletHolder;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 
-import lebah.db.entity.Persistence;
+import lebah.rest.servlets.Authorize;
 import lebah.rest.servlets.Path;
 import lebah.rest.servlets.RestTemplate;
 
@@ -25,9 +25,8 @@ public class JettyApp {
 	public static Map<String, String> controllers = new HashMap<>();
 
 	public static void main(String[] args) throws Exception {
-		JettyApp.runServer(8091, "demo.controller");
+		JettyApp.runServer(8092, "demo.rest.controller");
 	}
-
 
 	final static int maxThreads = 200; //500
 	
@@ -38,7 +37,7 @@ public class JettyApp {
 		controllers = findControllers(controllerPath);
 		
 
-		System.out.println("Lebah REST API, 2025");
+		System.out.println("Lebah REST API - version 0.0.2 (2026)");
 	
 
 		QueuedThreadPool threadPool = new QueuedThreadPool();
@@ -59,13 +58,6 @@ public class JettyApp {
 
 		context.addServlet(new ServletHolder(new RestTemplate()), "/*");
 		server.setHandler(context);
-		
-		//Initialize Database
-		/*
-		System.out.println("Initializing Database.");
-		Persistence.db();
-		System.out.println("Database Initialized.");
-		*/
 
 		// Start the server
 		server.start();
@@ -78,6 +70,7 @@ public class JettyApp {
 	}
 	
 	public static Map<String, String> findControllers(String controllerPath) throws Exception {
+				
 	    Map<String, String> annotatedClasses = new HashMap<>();
 	    String path = controllerPath.replace('.', '/');
 
@@ -125,6 +118,8 @@ public class JettyApp {
 
 	private static void loadControllerByClassName(String className,
 			Map<String, String> map) throws Exception {
+		
+				
 		Class<?> clazz = Class.forName(className);
 		if (clazz.isAnnotationPresent(Path.class)) {
 			Path p = clazz.getAnnotation(Path.class);
@@ -133,6 +128,8 @@ public class JettyApp {
 				value = value.substring(1);
 			}
 			map.put(value, clazz.getName());
+		} else if ( clazz.isAnnotationPresent(Authorize.class)) {
+			map.put("authorize__", clazz.getName());
 		}
 	}
 

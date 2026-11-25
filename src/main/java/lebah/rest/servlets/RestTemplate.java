@@ -38,11 +38,10 @@ import lebah.rest.jetty.JettyApp;
  * modified: 31 Jan 2026
  */
 
-@WebServlet(urlPatterns = "/*")  //removed , asyncSupported=true
+@WebServlet(urlPatterns = "/*", asyncSupported=true) 
 public class RestTemplate extends HttpServlet {
 
 	private static final long serialVersionUID = 1L;
-	protected String[] params = null;
 
 	public static String getAuthorizationHeader(HttpServletRequest req) {
 		return req.getHeader("Authorization");
@@ -126,7 +125,7 @@ public class RestTemplate extends HttpServlet {
 	}
 
 	public void doService(HttpServletRequest req, HttpServletResponse res, PrintWriter out, String action) {
-
+		
 		String pathInfo = req.getPathInfo();
 		if ( pathInfo == null || "".equals(pathInfo) || "/favicon.ico".equals(pathInfo)) {
 			showDefaultMessage(out);
@@ -137,6 +136,7 @@ public class RestTemplate extends HttpServlet {
 		res.setContentType("application/json");
 		res.setCharacterEncoding("UTF-8");
 		
+		String[] params = null;
 		pathInfo = pathInfo.substring(pathInfo.indexOf("/") + 1);
 		if ( pathInfo.indexOf("/") > 1 ) {
 			String paramPath = pathInfo.substring(pathInfo.indexOf("/") + 1);
@@ -144,7 +144,12 @@ public class RestTemplate extends HttpServlet {
 			params = paramPath.split("/");
 		}
 		
+		System.out.println("path info = " + pathInfo);
+		
 		String controllerClass = JettyApp.controllers.get(pathInfo);
+		
+		System.out.println("controller = " + controllerClass);
+		
 		if ( controllerClass == null ) {
 			return;
 		}
@@ -152,14 +157,19 @@ public class RestTemplate extends HttpServlet {
 			Object object = Class.forName(controllerClass).getDeclaredConstructor().newInstance();			
 			switch ( object ) {
 				case RestServlet restServlet -> {
+					
 					boolean isAuthorized = true;
+					
 					if ( restServlet.needAuthorization() ) 
 						isAuthorized = AuthorizationHandler.isAuthorized(getAuthorizationHeader(req));
 					
-					if ( isAuthorized )
+					if ( isAuthorized ) {
 						restServlet.doService(req, res, action, params);
-					else
+					}
+					else {
+						res.setStatus(HttpServletResponse.SC_FORBIDDEN);
 						showNotAuthorizedMessage(out);
+					}
 					
 				}
 				case null -> {
@@ -208,7 +218,7 @@ public class RestTemplate extends HttpServlet {
 	void showNotAuthorizedMessage(PrintWriter out) {
 		JSONObject obj = new JSONObject();
 		try {
-			obj.put("message", "Authorization Needed.");
+			obj.put("message", "Access has been denied.");
 			out.print(obj);
 		} catch (JSONException e) {
 			e.printStackTrace();
