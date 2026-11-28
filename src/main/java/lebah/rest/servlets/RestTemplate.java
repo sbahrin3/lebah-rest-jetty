@@ -5,16 +5,6 @@ import java.io.PrintWriter;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-//import javax.servlet.AsyncContext;
-//import javax.servlet.FilterChain;
-//import javax.servlet.ServletConfig;
-//import javax.servlet.ServletException;
-//import javax.servlet.ServletRequest;
-//import javax.servlet.ServletResponse;
-//import javax.servlet.annotation.WebServlet;
-//import javax.servlet.http.HttpServlet;
-//import javax.servlet.http.HttpServletRequest;
-//import javax.servlet.http.HttpServletResponse;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -29,6 +19,7 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Cookie;
 import lebah.rest.jetty.JettyApp;
 
 /**
@@ -36,6 +27,7 @@ import lebah.rest.jetty.JettyApp;
  * @author shamsulbahrin
  * created: 24 Jan 2025
  * modified: 31 Jan 2026
+ * modified: 27 Nov 2026
  */
 
 @WebServlet(urlPatterns = "/*", asyncSupported=true) 
@@ -60,9 +52,11 @@ public class RestTemplate extends HttpServlet {
 	
 	public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
 			throws IOException, ServletException {
+		
 		HttpServletResponse response = (HttpServletResponse) res;
 		addCorsHeaders(response);
 		chain.doFilter(req, res);
+		
 	}
 	
 
@@ -123,6 +117,44 @@ public class RestTemplate extends HttpServlet {
 	public void doPatch(HttpServletRequest req, HttpServletResponse res)  throws IOException    {
 		doAsync(req, res, "patch");
 	}
+	
+	/**
+	 * Set cookie header with jwt token
+	 * @param res
+	 * @param jwtToken
+	 */
+	void setCookieHeaderWithJwt(HttpServletResponse res, String jwtToken) {
+		String headerStr ="access_token=%s; Path=/; Max-Age=3600; HttpOnly; SameSite=Strict";// "access_token=%s; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Strict";
+        String cookieHeader = String.format(
+                headerStr,
+                jwtToken
+            );
+        res.addHeader("Set-Cookie", cookieHeader);
+	}
+	
+	void getCookieHeaderWithJwt(HttpServletRequest req, HttpServletResponse res) throws Exception {
+        String jwtToken = null;
+        Cookie[] cookies = req.getCookies();
+        //Cari kuki bernama "access_token"
+        if (cookies != null) {
+            for (Cookie cookie : cookies) {
+                if ("access_token".equals(cookie.getName())) {
+                    jwtToken = cookie.getValue();
+                    
+                    System.out.println("jwtToken from cookies header = " + jwtToken);
+                    
+                    break;
+                }
+            }
+        }
+        //Kalau tak ada tolak akses suruh pegi ke login page
+        if (jwtToken == null || jwtToken.isEmpty()) {
+            res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            res.getWriter().write("{\"message\": \"Tiada akses. Sila log masuk.\"}");
+            return;
+        }
+	}
+	
 
 	public void doService(HttpServletRequest req, HttpServletResponse res, PrintWriter out, String action) {
 		
@@ -131,6 +163,7 @@ public class RestTemplate extends HttpServlet {
 			showDefaultMessage(out);
 			return;
 		}
+		
 		addCorsHeaders(res);
 
 		res.setContentType("application/json");
@@ -143,12 +176,9 @@ public class RestTemplate extends HttpServlet {
 			pathInfo = pathInfo.substring(0, pathInfo.indexOf("/"));
 			params = paramPath.split("/");
 		}
-		
-		System.out.println("path info = " + pathInfo);
-		
+				
 		String controllerClass = JettyApp.controllers.get(pathInfo);
 		
-		System.out.println("controller = " + controllerClass);
 		
 		if ( controllerClass == null ) {
 			return;
@@ -160,14 +190,16 @@ public class RestTemplate extends HttpServlet {
 					
 					boolean isAuthorized = true;
 					
-					if ( restServlet.needAuthorization() ) 
-						isAuthorized = AuthorizationHandler.isAuthorized(getAuthorizationHeader(req));
+					if ( restServlet.needAuthorization() ) {
+						isAuthorized = AuthorizationHandler.isAuthorized(getAuthorizationHeader(req), req);
+					
+					}
 					
 					if ( isAuthorized ) {
 						restServlet.doService(req, res, action, params);
 					}
 					else {
-						res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+						res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 						showNotAuthorizedMessage(out);
 					}
 					

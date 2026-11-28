@@ -1,62 +1,534 @@
 openapi: 3.0.3
 
 info:
-  title: User Management API
-  description: REST API for managing users
+  title: LeBAH-REST User Management API
+  description: |
+    REST API untuk autentikasi dan pengurusan pengguna.
+    Dokumentasi ini berdasarkan implementasi LoginController dan UsersController.
   version: 1.0.0
 
 servers:
-  - url: http://localhost:8080
+  - url: http://localhost:8080/api
+    description: Local development server
+
+tags:
+  - name: Authentication
+    description: Operasi log masuk pengguna
+  - name: Users
+    description: Operasi pengurusan pengguna
 
 paths:
-  /api/users:
-    get:
-      summary: Get all users
-      description: Retrieve all registered users
-      operationId: getUsers
-
+  /login:
+    post:
+      tags:
+        - Authentication
+      summary: User login
+      description: |
+        Mengesahkan pengguna menggunakan email dan password.
+        Endpoint ini tidak memerlukan token pengesahan.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: abuhanifah@gmail.com
+              password: secret1234x
       responses:
         '200':
-          description: Successful response
+          description: Authentication successful
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/LoginSuccessResponse'
+              example:
+                success: true
+                user:
+                  id: "USR-001"
+                  email: abuhanifah@gmail.com
+                  fullName: Abu Hanifah
+                  identificationNumber: H91223345
+                token: eyJhbGciOiJIUzI1NiJ9.example.signature
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          description: Authentication failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: User authentication failed.
 
-  /api/users/{id}:
+  /users:
     get:
-      summary: Get user by ID
-      operationId: getUserById
+      tags:
+        - Users
+      summary: Get all users
+      description: Retrieve all registered users, ordered by full name.
+      operationId: getUsers
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Users retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListResponse'
+              example:
+                success: true
+                message: Records retrieved successfully
+                total: 2
+                data:
+                  - id: "USR-001"
+                    fullName: Abu Hanifah
+                    email: abuhanifah@gmail.com
+                    identificationNumber: H91223345
+                  - id: "USR-002"
+                    fullName: Jafar Darwis
+                    email: jafardarwis@yahoo.com
+                    identificationNumber: H91223346
 
+    post:
+      tags:
+        - Users
+      summary: Add a user
+      description: |
+        Creates a user. The request body is mapped to UserReq.
+        Password is not used by this controller when creating a user.
+      operationId: addUser
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+            example:
+              fullName: Jafar Darwis
+              email: jafardarwis@yahoo.com
+              identificationNumber: H91223345
+      responses:
+        '200':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDataResponse'
+              example:
+                success: true
+                data:
+                  id: "USR-003"
+                  email: jafardarwis@yahoo.com
+                  fullName: Jafar Darwis
+                  identificationNumber: H91223345
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '409':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Email already exist.
+
+  /users/page/{pageSize}/{pageNumber}:
+    get:
+      tags:
+        - Users
+      summary: Get users by page
+      description: |
+        Retrieves a page of users ordered by full name.
+        The offset is calculated as (pageNumber - 1) * pageSize.
+        The returned total is the number of records in the current page,
+        not the total number of users in the database.
+      operationId: listUsersByPage
+      security:
+        - bearerAuth: []
       parameters:
-        - name: id
+        - name: pageSize
           in: path
           required: true
+          description: Maximum number of records requested for the page.
           schema:
             type: integer
-            format: int64
+            minimum: 1
+          example: 10
+        - name: pageNumber
+          in: path
+          required: true
+          description: Page number, starting from 1.
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        '200':
+          description: Page of users retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserListResponse'
+              example:
+                success: true
+                message: Records retrieved successfully.
+                pageSize: 10
+                pageNumber: 1
+                data:
+                  - id: "USR-001"
+                    fullName: Abu Hanifah
+                    email: abuhanifah@gmail.com
+                    identificationNumber: H91223345
+                total: 1
+        '400':
+          $ref: '#/components/responses/BadRequestError'
 
+  /users/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        description: User identifier.
+        schema:
+          type: string
+        example: "USR-001"
+
+    get:
+      tags:
+        - Users
+      summary: Get user by ID
+      operationId: getUser
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: User found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
-
+                $ref: '#/components/schemas/UserDataResponse'
+              example:
+                success: true
+                data:
+                  id: "USR-001"
+                  email: abuhanifah@gmail.com
+                  fullName: Abu Hanifah
+                  identificationNumber: H91223345
+        '400':
+          $ref: '#/components/responses/BadRequestError'
         '404':
           description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: User not found.
+
+    put:
+      tags:
+        - Users
+      summary: Update user
+      description: |
+        Updates the supplied user fields. Fields omitted or set to null
+        are left unchanged. The request body is mapped to UserReq.
+      operationId: updateUser
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+            example:
+              fullName: Jafar Darwis
+              email: jafardarwis@yahoo.com
+              identificationNumber: H91223345
+              roleName: admin
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDataResponse'
+              example:
+                success: true
+                data:
+                  id: "USR-001"
+                  email: jafardarwis@yahoo.com
+                  fullName: Jafar Darwis
+                  identificationNumber: H91223345
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: User not found.
+        '409':
+          description: Email already exists for another user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Email already exist.
+
+    delete:
+      tags:
+        - Users
+      summary: Delete user
+      operationId: deleteUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                success: true
+                message: User has been deleted.
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: User not found.
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    BadRequestError:
+      description: Invalid request payload, malformed JSON, or invalid path parameter
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            message: Invalid request payload.
+
   schemas:
-    User:
+    LoginRequest:
       type: object
+      description: Request DTO untuk proses login.
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: abuhanifah@gmail.com
+        password:
+          type: string
+          format: password
+          example: secret1234x
+
+    CreateUserRequest:
+      type: object
+      description: |
+        Medan yang digunakan oleh endpoint addUser daripada UserReq.
+        roleName diterima oleh DTO/controller walaupun tidak ditunjukkan
+        dalam contoh request asas.
+      required:
+        - fullName
+        - email
+        - identificationNumber
+      properties:
+        fullName:
+          type: string
+          example: Jafar Darwis
+        email:
+          type: string
+          format: email
+          example: jafardarwis@yahoo.com
+        identificationNumber:
+          type: string
+          example: H91223345
+        roleName:
+          type: string
+          example: user
+
+    UpdateUserRequest:
+      type: object
+      description: Medan UserReq yang boleh dikemas kini. Hanya medan tidak-null dikemas kini.
+      properties:
+        fullName:
+          type: string
+          nullable: true
+          example: Jafar Darwis
+        email:
+          type: string
+          format: email
+          nullable: true
+          example: jafardarwis@yahoo.com
+        identificationNumber:
+          type: string
+          nullable: true
+          example: H91223345
+        roleName:
+          type: string
+          nullable: true
+          example: admin
+
+    UserRes:
+      type: object
+      description: DTO pengguna yang dipulangkan kepada client.
+      required:
+        - id
+        - email
+        - fullName
+        - identificationNumber
       properties:
         id:
           type: string
-        name:
-          type: string
+          example: "USR-001"
         email:
           type: string
+          format: email
+          example: abuhanifah@gmail.com
+        fullName:
+          type: string
+          example: Abu Hanifah
+        identificationNumber:
+          type: string
+          example: H91223345
+
+    ErrorResponse:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: User not found.
+
+    MessageResponse:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: User has been deleted.
+
+    UserDataResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/UserRes'
+
+    UserListResponse:
+      type: object
+      required:
+        - success
+        - message
+        - total
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Records retrieved successfully
+        total:
+          type: integer
+          description: Number of records returned.
+          example: 2
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserRes'
+
+    PaginatedUserListResponse:
+      type: object
+      required:
+        - success
+        - message
+        - pageSize
+        - pageNumber
+        - data
+        - total
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Records retrieved successfully.
+        pageSize:
+          type: integer
+          example: 10
+        pageNumber:
+          type: integer
+          example: 1
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserRes'
+        total:
+          type: integer
+          description: Number of records returned in this page.
+          example: 10
+
+    LoginSuccessResponse:
+      type: object
+      required:
+        - success
+        - user
+        - token
+      properties:
+        success:
+          type: boolean
+          example: true
+        user:
+          $ref: '#/components/schemas/UserRes'
+        token:
+          type: string
+          description: JWT returned after successful authentication.
+          example: eyJhbGciOiJIUzI1NiJ9.example.signature

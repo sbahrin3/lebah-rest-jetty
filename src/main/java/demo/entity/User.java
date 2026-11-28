@@ -19,6 +19,7 @@ public class User {
 
 	private @Id @Column(name="id", length=50) String id;
 	private @Column(name="email", length=50) String email;
+	private @Column(name="role_name", length=50) String roleName;
 	private @Column(name="password", length=10) String password;
 	private @Column(name="full_name", length=50) String fullName;
 	private @Column(name="identification_number", length=50) String identificationNumber;
@@ -69,6 +70,17 @@ public class User {
 
 	public void setIdentificationNumber(String identificationNumber) {
 		this.identificationNumber = identificationNumber;
+	}
+	
+	
+
+	public String getRoleName() {
+		if ( roleName == null || "".equals(roleName)) roleName = "user";
+		return roleName;
+	}
+
+	public void setRoleName(String roleName) {
+		this.roleName = roleName;
 	}
 
 	@Override

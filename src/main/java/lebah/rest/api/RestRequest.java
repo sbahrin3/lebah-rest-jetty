@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Method;
-import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -13,12 +12,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.google.gson.Gson;
-import com.google.gson.reflect.TypeToken;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lebah.rest.api.exception.ApiResponseException;
+import lebah.rest.api.exception.AuthenticationException;
 import lebah.rest.api.exception.MethodNotFoundException;
 import lebah.rest.servlets.Delete;
 import lebah.rest.servlets.Get;
@@ -33,9 +32,12 @@ import lebah.rest.servlets.Put;
  */
 
 public abstract class RestRequest extends JSONData {
+	
+	protected boolean isAuthorized = false;
 
 	protected Map<String, Object> response = new HashMap<>();
-	private HttpServletRequest httpServletRequest;
+	protected HttpServletRequest httpServletRequest;
+	protected HttpServletResponse httpServletResponse;
 	private boolean found = false;
 
 	/**
@@ -46,6 +48,7 @@ public abstract class RestRequest extends JSONData {
 			throws IOException, ServletException {
 
 		this.httpServletRequest = req;
+		this.httpServletResponse = res;
 
 		init(req, res);
 
@@ -54,8 +57,6 @@ public abstract class RestRequest extends JSONData {
 			jsonIn = getJSONInput(req);
 
 			Object obj = doAction(req, res, action);
-
-			res.setStatus(HttpServletResponse.SC_OK);
 			
 			out.print(new Gson().toJson(obj));
 
@@ -69,6 +70,8 @@ public abstract class RestRequest extends JSONData {
 				
 				res.setStatus(((ApiResponseException ) cause).getStatus());
 				
+			} else if ( cause instanceof AuthenticationException ) {
+				res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 			} else {
 				
 				res.setStatus(ResponseExceptionHandler.getStatus(cause));
@@ -281,7 +284,13 @@ public abstract class RestRequest extends JSONData {
 		}
 		
 		if ( retObject != null && retObject instanceof Response ) {
+			
 			response = ((Response) retObject).get();
+			
+			int httpStatus = ((Response) retObject).getHttpStatus();
+			if ( httpStatus > 0 ) {
+				httpServletResponse.setStatus(httpStatus);
+			}
 			
 		}
 	}
@@ -298,10 +307,11 @@ public abstract class RestRequest extends JSONData {
 		return httpServletRequest.getQueryString();
 	}
 
+	
 
 	@Override
 	public boolean needAuthorization() {
-		return false;
+		return isAuthorized;
 	}
 	
 

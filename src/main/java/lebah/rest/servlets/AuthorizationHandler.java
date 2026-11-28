@@ -1,30 +1,22 @@
 package lebah.rest.servlets;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-
+import jakarta.servlet.http.HttpServletRequest;
 import lebah.rest.api.AuthorizeRequest;
 import lebah.rest.jetty.JettyApp;
 
 public class AuthorizationHandler {
 
-	public static boolean isAuthorized(String token) {
+	public static boolean isAuthorized(String token, HttpServletRequest req) {
 		
 		boolean allowed = false;
-		
-		
-		String encodedString = token.substring("Basic ".length());
-		
-		Base64.Decoder decoder = Base64.getDecoder();
-		byte[] decodedBytes = decoder.decode(encodedString);
-        String decodedString = new String(decodedBytes, StandardCharsets.UTF_8);
+
 		
 		String clazzName = JettyApp.controllers.get("authorize__");
 		try {
 			Object object = Class.forName(clazzName).getDeclaredConstructor().newInstance();
 			switch ( object ) {
 				case AuthorizeRequest authorizeRequest -> {
-					allowed = authorizeRequest.isAuthorized(decodedString);
+					allowed = authorizeRequest.isAuthorized(token, req);
 				}
 				default -> {
 					//
