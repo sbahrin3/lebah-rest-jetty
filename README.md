@@ -35,7 +35,7 @@ public Response getUsers() throws Exception {
     List<UserRes> listUsers = new ArrayList<>();
     String sql = "select id, full_name, email FROM users u ORDER BY u.full_name";
 
-    try ( 	PreparedStatement ps = Db.connection.prepareStatement(sql);
+    try (   PreparedStatement ps = Db.connection.prepareStatement(sql);
             ResultSet rs = ps.executeQuery() ) {
 
         while (rs.next()) {
@@ -47,7 +47,7 @@ public Response getUsers() throws Exception {
         }
     }
     
-    return new Response().create(
+    return new Response(HttpServletResponse.SC_OK).create(
             "success", true,
             "message", "Records retrieved successfully",
             "total", listUsers.size(),
@@ -68,18 +68,32 @@ GET http://localhost:8080/users
 @Post("/")
 public Response addUser(UserReq userReq) throws Exception {
 
+    Persistence db = Persistence.db();
+
     String fullName = userReq.getFullName();
     String email = userReq.getEmail();
+    String roleName = userReq.getRoleName();
     String identificationNumber = userReq.getIdentificationNumber();
-
+    
+    if ( db.get("select u FROM User u WHERE u.email = ?", email) != null ) {
+        return new Response(HttpServletResponse.SC_CONFLICT).create(
+                "success", false,
+                "message", "Email already exist."
+                );
+    }
+    
     User user = new User();
     user.setEmail(email);
     user.setFullName(fullName);
     user.setIdentificationNumber(identificationNumber);
+    user.setRoleName(roleName);
 
-    Persistence.db().save(user);
+    db.save(user);
 
-    return new Response().create(new UserRes(user));
+    return new Response(HttpServletResponse.SC_OK).create(
+            "success", true,
+            "data", new UserRes(user)
+            );
 }
 ```
 HTTP POST Request
@@ -100,9 +114,21 @@ Content-Type: application/json
 public Response getUser() throws Exception {
     Persistence db = Persistence.db();
     String userId = getPathVariable("userId");
-    User user = db.get("select u from User u where u.id = ?", userId);
+    User user = db.get("select u FROM User u WHERE u.id = ?", userId);
     
-    return new Response().create(new UserRes(user));
+    if ( user == null ) {
+        
+        return new Response(HttpServletResponse.SC_NOT_FOUND).create(
+                "success", false,
+                "message", "User not found."
+                );  
+        
+    }
+    
+    return new Response(HttpServletResponse.SC_OK).create(
+            "success", true,
+            "data", new UserRes(user)
+            );  
     
 }
 ```
@@ -117,15 +143,34 @@ GET http://localhost:8080/users/13
 public Response updateUser(UserReq userReq) throws Exception {
     String userId = this.getPathVariable("userId");
     User user = Persistence.db().find(User.class, userId);
-    if ( user == null ) throw new DataNotFoundException();
+    
+    if ( user == null ) {
+        return new Response(HttpServletResponse.SC_NOT_FOUND).create(
+                "success", false,
+                "message", "User not found."
+                );
+    }
+    
+    Persistence db = Persistence.db();
+    
+    if ( db.get("select u FROM User u WHERE u.id <> ? AND u.email = ?", userId, userReq.getEmail()) != null ) {
+        return new Response(HttpServletResponse.SC_CONFLICT).create(
+                "success", false,
+                "message", "Email already exist."
+                );
+    }
 
     if ( userReq.getFullName() != null) user.setFullName(userReq.getFullName());
     if ( userReq.getEmail() != null ) user.setEmail(userReq.getEmail());
+    if ( userReq.getRoleName() != null ) user.setRoleName(userReq.getRoleName());
     if ( userReq.getIdentificationNumber() != null ) user.setIdentificationNumber(userReq.getIdentificationNumber());
 
-    Persistence.db().update(user);
+    db.update(user);
 
-    return new Response().create(new UserRes(user));
+    return new Response(HttpServletResponse.SC_OK).create(
+            "success", true,
+            "data", new UserRes(user)
+            );
 
 }
 ```
@@ -146,11 +191,20 @@ Content-Type: application/json
 public Response deleteUser() throws Exception {
     String userId = this.getPathVariable("userId");
     User user = Persistence.db().find(User.class, userId);
-    if ( user == null ) throw new DataNotFoundException();
-
+    
+    if ( user == null ) {
+        return new Response(HttpServletResponse.SC_NOT_FOUND).create(
+                "success", false,
+                "message", "User not found."
+                );
+    }
+    
     Persistence.db().delete(user);
     
-    return new Response().create("message", "User has been deleted.");
+    return new Response(HttpServletResponse.SC_OK).create(
+            "success", true,
+            "message", "User has been deleted."
+            );
 }
 ```
 HTTP DELETE Request
